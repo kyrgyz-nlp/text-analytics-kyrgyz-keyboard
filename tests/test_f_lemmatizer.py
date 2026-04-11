@@ -40,3 +40,31 @@ def test_plural_suffix_inventory_complete():
         "тор",
         "төр",
     }
+
+
+def test_analyze_fonddordun_chain():
+    result = analyze_word("фонддордун")
+    assert result.lemma == "фонд"
+    assert result.confidence == "high"
+    assert "plural=дор" in result.breakdown
+    assert "genitive=дун" in result.breakdown
+
+
+def test_analyze_fondunun_chain():
+    result = analyze_word("фондунун")
+    assert result.lemma == "фонд"
+    assert result.confidence == "high"
+    assert "possessive" in result.breakdown
+    assert "genitive" in result.breakdown
+
+
+def test_analyze_other_examples():
+    expected = {
+        "фракциясынын": "фракция",
+        "фактыларды": "факт",
+        "кафелерге": "кафе",
+        "телефондорумдан": "телефон",
+    }
+    for surface, lemma in expected.items():
+        result = analyze_word(surface)
+        assert result.lemma == lemma
