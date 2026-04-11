@@ -190,6 +190,8 @@ def analyze_word(word: str) -> AnalysisResult:
         expanded2.append((stem, tags, path))
         poss_matches = _strip_matches(stem, POSSESSIVE_SUFFIXES)
         for new_stem, label, suffix in poss_matches:
+            if len(suffix) == 1 and not any(existing_label == "genitive" for existing_label, _ in tags):
+                continue
             expanded2.append((new_stem, tags + [(label, suffix)], f"{path}+poss"))
 
     expanded3: list[tuple[str, list[tuple[str, str]], str]] = []

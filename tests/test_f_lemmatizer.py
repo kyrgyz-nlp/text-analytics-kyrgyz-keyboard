@@ -86,6 +86,11 @@ def test_dubious_restoration_does_not_force_wrong_lemma():
     assert result.confidence in {"medium", "low"}
 
 
+def test_single_letter_possessive_is_not_overused():
+    result = analyze_word("айфонду")
+    assert result.lemma == "айфон"
+
+
 def test_cli_writes_tsv_outputs(tmp_path):
     input_path = tmp_path / "f_words.txt"
     lemmas_path = tmp_path / "f_lemmas.tsv"
