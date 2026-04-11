@@ -1,3 +1,7 @@
+import csv
+import subprocess
+import sys
+
 from scripts.kyr_lemma_rules import PLURAL_SUFFIXES, analyze_word
 from scripts.kyr_phonetics import (
     is_sonorant,
@@ -80,3 +84,41 @@ def test_dubious_restoration_does_not_force_wrong_lemma():
     result = analyze_word("фондордун")
     assert result.lemma in {"фондор", "фонд"}
     assert result.confidence in {"medium", "low"}
+
+
+def test_cli_writes_tsv_outputs(tmp_path):
+    input_path = tmp_path / "f_words.txt"
+    lemmas_path = tmp_path / "f_lemmas.tsv"
+    ambiguous_path = tmp_path / "f_ambiguous.tsv"
+    unresolved_path = tmp_path / "f_unresolved.tsv"
+
+    input_path.write_text(
+        "фондунун\nфондордун\nфактыларды\n",
+        encoding="utf-8",
+    )
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/f_lemmatizer.py",
+            "-input",
+            str(input_path),
+            "-lemmas-out",
+            str(lemmas_path),
+            "-ambiguous-out",
+            str(ambiguous_path),
+            "-unresolved-out",
+            str(unresolved_path),
+        ],
+        check=True,
+    )
+
+    assert lemmas_path.exists()
+    assert ambiguous_path.exists()
+    assert unresolved_path.exists()
+
+    with lemmas_path.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+
+    assert any(row["surface"] == "фондунун" and row["lemma"] == "фонд" for row in rows)
+    assert any(row["surface"] == "фактыларды" and row["lemma"] == "факт" for row in rows)
