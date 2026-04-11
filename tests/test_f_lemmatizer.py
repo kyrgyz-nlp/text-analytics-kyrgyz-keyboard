@@ -68,3 +68,15 @@ def test_analyze_other_examples():
     for surface, lemma in expected.items():
         result = analyze_word(surface)
         assert result.lemma == lemma
+
+
+def test_fon_and_fond_not_conflated():
+    result = analyze_word("фондунун")
+    assert result.lemma == "фонд"
+    assert result.confidence == "high"
+
+
+def test_dubious_restoration_does_not_force_wrong_lemma():
+    result = analyze_word("фондордун")
+    assert result.lemma in {"фондор", "фонд"}
+    assert result.confidence in {"medium", "low"}

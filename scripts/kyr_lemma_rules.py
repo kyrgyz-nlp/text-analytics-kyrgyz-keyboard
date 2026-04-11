@@ -161,41 +161,59 @@ def _format_breakdown(tags: list[tuple[str, str]]) -> str:
     return " + ".join(f"{label}={suffix}" for label, suffix in ordered) if ordered else "base"
 
 
+def _analysis_score(stem: str, tags: list[tuple[str, str]]) -> int:
+    score = len(tags) * 10 + sum(len(suffix) for _, suffix in tags)
+    has_possessive = any(label == "possessive" for label, _ in tags)
+    for label, suffix in tags:
+        if label == "plural" and suffix[0] in {"д", "т"}:
+            if stem.endswith(suffix[0]):
+                score += 8
+            else:
+                score -= 2 if has_possessive else 12
+    score += len(stem)
+    return score
+
+
 def analyze_word(word: str) -> AnalysisResult:
     """Analyze one surface form and return a conservative lemma candidate."""
     surfaces: list[tuple[str, list[tuple[str, str]], str]] = [(word, [], "base")]
 
     expanded: list[tuple[str, list[tuple[str, str]], str]] = []
     for stem, tags, path in surfaces:
+        expanded.append((stem, tags, path))
         case_matches = _strip_matches(stem, CASE_SUFFIXES)
-        if case_matches:
-            for new_stem, label, suffix in case_matches:
-                expanded.append((new_stem, tags + [(label, suffix)], f"{path}+case"))
-        else:
-            expanded.append((stem, tags, path))
+        for new_stem, label, suffix in case_matches:
+            expanded.append((new_stem, tags + [(label, suffix)], f"{path}+case"))
 
     expanded2: list[tuple[str, list[tuple[str, str]], str]] = []
     for stem, tags, path in expanded:
+        expanded2.append((stem, tags, path))
         poss_matches = _strip_matches(stem, POSSESSIVE_SUFFIXES)
-        if poss_matches:
-            for new_stem, label, suffix in poss_matches:
-                expanded2.append((new_stem, tags + [(label, suffix)], f"{path}+poss"))
-        else:
-            expanded2.append((stem, tags, path))
+        for new_stem, label, suffix in poss_matches:
+            expanded2.append((new_stem, tags + [(label, suffix)], f"{path}+poss"))
 
     expanded3: list[tuple[str, list[tuple[str, str]], str]] = []
     for stem, tags, path in expanded2:
+        expanded3.append((stem, tags, path))
         plural_matches = _strip_plural(stem)
-        if plural_matches:
-            for new_stem, label, suffix in plural_matches:
-                expanded3.append((new_stem, tags + [(label, suffix)], f"{path}+plural"))
-        else:
-            expanded3.append((stem, tags, path))
+        for new_stem, label, suffix in plural_matches:
+            expanded3.append((new_stem, tags + [(label, suffix)], f"{path}+plural"))
 
-    # Prefer analyses that actually stripped morphology.
-    expanded3.sort(key=lambda item: len(item[1]), reverse=True)
-    stem, tags, path = expanded3[0]
-    lemma, confidence = _choose_lemma(stem, tags)
+    scored: list[tuple[int, str, list[tuple[str, str]], str, str]] = []
+    for stem, tags, path in expanded3:
+        lemma, confidence = _choose_lemma(stem, tags)
+        scored.append((_analysis_score(stem, tags), stem, tags, path, lemma))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    _, stem, tags, path, lemma = scored[0]
+    confidence = _choose_lemma(stem, tags)[1]
+
+    best_score = scored[0][0]
+    competing = [item for item in scored[1:] if item[4] != lemma]
+    if confidence == "high" and competing:
+        next_score = competing[0][0]
+        if best_score - next_score <= 5:
+            confidence = "medium"
 
     return AnalysisResult(
         surface=word,
